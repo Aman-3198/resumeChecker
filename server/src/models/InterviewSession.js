@@ -23,7 +23,7 @@ const interviewSessionSchema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     resume: { type: mongoose.Schema.Types.ObjectId, ref: 'Resume' },
     targetRole: { type: String, required: true },
-    mode: { type: String, enum: ['voice', 'text'], default: 'text' },
+    mode: { type: String, enum: ['voice', 'text', 'video'], default: 'text' },
     status: {
       type: String,
       enum: ['active', 'completed', 'abandoned'],

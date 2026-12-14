@@ -42,10 +42,11 @@ Score breakdown (must sum to atsScore):
 For suggestions, reference the actual text from the resume. Number lines sequentially.
 rejectionReasons: top 3-5 plain-English reasons an ATS or recruiter would reject this resume.`;
 
-const runAnalyserAgent = async ({ resumeText, targetRole }, retries = 2) => {
+const runAnalyserAgent = async ({ resumeText, targetRole, jobListing }, retries = 2) => {
   const prompt = `${SYSTEM_PROMPT}
 
 TARGET ROLE: ${targetRole}
+${jobListing ? `TARGET JOB LISTING (tailor scoring, feedback, and rewrites to these requirements):\n${JSON.stringify(jobListing)}` : 'No specific listing selected; use general role expectations.'}
 
 RESUME TEXT:
 ${resumeText}

@@ -163,6 +163,12 @@ Open `server/.env` and fill in:
 | `AWS_*` | — | Only needed in production with S3 |
 | `FIREBASE_*` | — | Only needed for real push notifications |
 | `MATCH_ALERT_THRESHOLD` | — | Default `70` |
+| `LINKEDIN_JOBS_FEED_URL` | — | Authorized LinkedIn partner feed returning normalized `{ jobs: [...] }`; enables six-hour sync |
+| `LINKEDIN_SYNC_TOKEN` | — | Bearer token for the authorized feed and protected sync endpoint |
+
+LinkedIn job sync requires access to an authorized LinkedIn Talent/partner feed; CareerLaunch does not scrape LinkedIn pages. The agent upserts feed listings by LinkedIn job ID, deactivates listings missing from a successful full snapshot, and places active listings on the existing website job board. A connector may also POST normalized listings to `/api/jobs/sync/linkedin` with `x-linkedin-sync-token` set to `LINKEDIN_SYNC_TOKEN` and a JSON body such as `{ "jobs": [{ "id": "...", "title": "...", "company": "...", "url": "https://...", "description": "...", "requiredSkills": ["React"] }] }`. Send `completeSnapshot: true` only when the payload contains the full current feed.
+
+When uploading a resume, students can select one of these listings to tailor ATS feedback, requirement matching, and line-by-line rewrites to that job description. The video mock interview uses browser camera recording and speech-to-text; recordings stay local to the browser and only the transcript is sent for AI evaluation.
 
 ### 3 — Seed demo data
 

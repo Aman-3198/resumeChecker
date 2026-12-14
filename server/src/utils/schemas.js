@@ -62,7 +62,7 @@ const UpdateApplicationSchema = z.object({
 const StartInterviewSchema = z.object({
   targetRole:   z.string().min(1).max(200).trim(),
   resumeId:     z.string().optional(),
-  mode:         z.enum(['voice', 'text']).default('text'),
+  mode:         z.enum(['voice', 'text', 'video']).default('text'),
   numQuestions: z.number().int().min(3).max(10).default(5),
 });
 

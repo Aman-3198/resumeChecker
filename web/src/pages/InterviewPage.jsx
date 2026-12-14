@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { resumeApi, interviewApi } from '../services/api';
 import toast from 'react-hot-toast';
-import { Mic, MicOff, Send, CheckCircle, RotateCcw } from 'lucide-react';
+import { Mic, MicOff, Send, CheckCircle, RotateCcw, Video, VideoOff } from 'lucide-react';
 import clsx from 'clsx';
 
 const ScoreDot = ({ score, label }) => {
@@ -25,6 +25,21 @@ export default function InterviewPage() {
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState(false);
   const recognitionRef = useRef(null);
+  const [cameraStream, setCameraStream] = useState(null);
+  const [videoRecording, setVideoRecording] = useState(false);
+  const [recordedVideo, setRecordedVideo] = useState('');
+  const videoRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const videoChunksRef = useRef([]);
+
+  useEffect(() => {
+    if (videoRef.current && cameraStream) videoRef.current.srcObject = cameraStream;
+  }, [cameraStream, session]);
+  useEffect(() => () => {
+    recognitionRef.current?.stop();
+    cameraStream?.getTracks().forEach((track) => track.stop());
+  }, [cameraStream]);
+  useEffect(() => () => { if (recordedVideo) URL.revokeObjectURL(recordedVideo); }, [recordedVideo]);
 
   useEffect(() => {
     resumeApi.list().then(r => setResumes(r.data.data.resumes?.filter(r => r.analysisStatus === 'done') || []));
@@ -61,7 +76,13 @@ export default function InterviewPage() {
   const startSession = async () => {
     if (!config.targetRole.trim()) return toast.error('Enter target role');
     setLoading(true);
+    let newlyOpenedStream = null;
     try {
+      if (config.mode === 'video' && !cameraStream) {
+        newlyOpenedStream = await navigator.mediaDevices?.getUserMedia({ video: true, audio: true });
+        if (!newlyOpenedStream) throw new Error('Camera access is not available in this browser');
+        setCameraStream(newlyOpenedStream);
+      }
       const res = await interviewApi.startSession(config);
       const s = res.data.data.session;
       setSession(s);
@@ -70,12 +91,46 @@ export default function InterviewPage() {
       setFinalReport(null);
       setTimeout(() => speakQuestion(s.questions[0]), 500);
     } catch (err) {
+      newlyOpenedStream?.getTracks().forEach((track) => track.stop());
+      if (newlyOpenedStream) setCameraStream(null);
       toast.error(err.response?.data?.message || 'Failed to start session');
     } finally { setLoading(false); }
   };
 
+  const startVideoAnswer = () => {
+    if (!cameraStream) return toast.error('Allow camera access to start video practice');
+    if (!window.MediaRecorder) return toast.error('Video recording is not supported in this browser');
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) return toast.error('Speech transcription is not supported in this browser');
+    videoChunksRef.current = [];
+    const recorder = new MediaRecorder(cameraStream);
+    recorder.ondataavailable = (event) => { if (event.data.size) videoChunksRef.current.push(event.data); };
+    recorder.onstop = () => {
+      if (recordedVideo) URL.revokeObjectURL(recordedVideo);
+      setRecordedVideo(URL.createObjectURL(new Blob(videoChunksRef.current, { type: recorder.mimeType || 'video/webm' })));
+      setVideoRecording(false);
+    };
+    recorder.start();
+    mediaRecorderRef.current = recorder;
+    const rec = new SpeechRecognition();
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = (event) => setAnswer(Array.from(event.results).map((result) => result[0].transcript).join(''));
+    rec.onerror = () => toast.error('Speech transcription stopped. You can type your answer instead.');
+    rec.start();
+    recognitionRef.current = rec;
+    setVideoRecording(true);
+  };
+
+  const stopVideoAnswer = () => {
+    recognitionRef.current?.stop();
+    recognitionRef.current = null;
+    if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop();
+  };
+
   const submitAnswer = async () => {
     if (!answer.trim()) return toast.error('Write or speak your answer');
+    if (videoRecording) stopVideoAnswer();
     setLoading(true);
     try {
       const res = await interviewApi.submitAnswer(session._id, { questionIndex: currentQIdx, answer });
@@ -101,12 +156,20 @@ export default function InterviewPage() {
     try {
       const res = await interviewApi.completeSession(session._id);
       setFinalReport(res.data.data.session);
+      cameraStream?.getTracks().forEach((track) => track.stop());
+      setCameraStream(null);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to complete');
     } finally { setLoading(false); }
   };
 
-  const reset = () => { setSession(null); setFinalReport(null); setEvaluation(null); setAnswer(''); };
+  const reset = () => {
+    setSession(null); setFinalReport(null); setEvaluation(null); setAnswer('');
+    cameraStream?.getTracks().forEach((track) => track.stop());
+    setCameraStream(null);
+    if (recordedVideo) URL.revokeObjectURL(recordedVideo);
+    setRecordedVideo('');
+  };
 
   // ── Final report ─────────────────────────────────────────────────────────────
   if (finalReport) {
@@ -161,6 +224,23 @@ export default function InterviewPage() {
           <p className="text-sm font-semibold text-brand-700 mb-1">Question {currentQIdx + 1}</p>
           <p className="text-gray-900 font-medium leading-relaxed">{question}</p>
         </div>
+
+        {config.mode === 'video' && (
+          <div className="card space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="font-semibold text-gray-800">Video practice</p>
+              <span className="text-xs text-gray-500">Recording stays in this browser</span>
+            </div>
+            <video ref={videoRef} autoPlay muted playsInline className="w-full max-h-72 rounded-lg bg-gray-900" />
+            {recordedVideo && <video src={recordedVideo} controls playsInline className="w-full max-h-72 rounded-lg bg-gray-900" />}
+            {!evaluation && (
+              <button onClick={videoRecording ? stopVideoAnswer : startVideoAnswer}
+                className={clsx('btn-secondary flex items-center gap-2', videoRecording && 'bg-red-50 border-red-300 text-red-700')}>
+                {videoRecording ? <><VideoOff size={16} /> Stop recording</> : <><Video size={16} /> Record answer</>}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Answer */}
         {!evaluation && (
@@ -241,6 +321,7 @@ export default function InterviewPage() {
             <select className="input" value={config.mode} onChange={e => setConfig({ ...config, mode: e.target.value })}>
               <option value="text">Text</option>
               <option value="voice">Voice (browser)</option>
+              <option value="video">Video (camera + transcript)</option>
             </select>
           </div>
           <div>
