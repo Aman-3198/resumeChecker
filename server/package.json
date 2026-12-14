@@ -1,0 +1,53 @@
+{
+  "name": "careerlaunch-server",
+  "version": "1.0.0",
+  "description": "CareerLaunch API Server",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "seed": "node src/scripts/seed.js",
+    "test": "jest --testEnvironment=node --forceExit --detectOpenHandles",
+    "test:watch": "jest --watch",
+    "test:unit": "jest --testEnvironment=node --forceExit --detectOpenHandles --testPathPattern=\"scoring|middleware\"",
+    "test:integration": "jest --testEnvironment=node --forceExit --detectOpenHandles --testPathPattern=\"auth|jobs|applications|roadmap|interview\""
+  },
+  "jest": {
+    "testMatch": ["**/__tests__/**/*.test.js"],
+    "testEnvironment": "node",
+    "testTimeout": 30000
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.600.0",
+    "@aws-sdk/lib-storage": "^3.600.0",
+    "@aws-sdk/s3-request-presigner": "^3.600.0",
+    "@google/generative-ai": "^0.21.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-async-errors": "^3.1.1",
+    "express-rate-limit": "^7.3.1",
+    "firebase-admin": "^12.2.0",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mammoth": "^1.7.2",
+    "mongoose": "^8.4.1",
+    "morgan": "^1.10.0",
+    "multer": "^1.4.5-lts.1",
+    "pdf-parse": "^1.1.1",
+    "swagger-ui-express": "^5.0.1",
+    "uuid": "^10.0.0",
+    "yamljs": "^0.3.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "nodemon": "^3.1.4",
+    "supertest": "^7.0.0"
+  }
+}

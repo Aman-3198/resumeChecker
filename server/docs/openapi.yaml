@@ -1,0 +1,539 @@
+openapi: 3.0.3
+info:
+  title: CareerLaunch API
+  description: Resume, Interview & Placement Copilot — REST API
+  version: 2.0.0
+  contact:
+    name: CareerLaunch Dev
+servers:
+  - url: http://localhost:5000/api
+    description: Local development
+  - url: https://your-api.example.com/api
+    description: Production
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        message: { type: string }
+
+    AuthToken:
+      type: object
+      properties:
+        token: { type: string }
+        user:
+          type: object
+          properties:
+            _id: { type: string }
+            name: { type: string }
+            email: { type: string }
+            role: { type: string, enum: [student, placement_officer, admin] }
+
+    Resume:
+      type: object
+      properties:
+        _id: { type: string }
+        originalName: { type: string }
+        targetRole: { type: string }
+        atsScore: { type: number }
+        analysisStatus: { type: string, enum: [pending, processing, done, failed] }
+        skills: { type: array, items: { type: string } }
+        createdAt: { type: string, format: date-time }
+
+    Job:
+      type: object
+      properties:
+        _id: { type: string }
+        title: { type: string }
+        company: { type: string }
+        location: { type: string }
+        type: { type: string, enum: [internship, full-time, part-time, contract] }
+        requiredSkills: { type: array, items: { type: string } }
+        isActive: { type: boolean }
+
+security:
+  - BearerAuth: []
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, example: Arjun Kapoor }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                role: { type: string, enum: [student, placement_officer] }
+                department: { type: string }
+                college: { type: string }
+      responses:
+        '201':
+          description: Registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthToken'
+        '409':
+          description: Email already registered
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthToken'
+        '401':
+          description: Invalid credentials
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current user profile
+      responses:
+        '200':
+          description: User object
+
+  /resumes:
+    get:
+      tags: [Resumes]
+      summary: List my resumes
+      responses:
+        '200':
+          description: Array of resume objects
+    post:
+      tags: [Resumes]
+      summary: Upload a resume (PDF/DOCX, max 5MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [resume, targetRole]
+              properties:
+                resume:
+                  type: string
+                  format: binary
+                targetRole:
+                  type: string
+                  example: Frontend Developer
+      responses:
+        '201':
+          description: Upload accepted, analysis started
+
+  /resumes/{id}/analysis:
+    get:
+      tags: [Resumes]
+      summary: Get ATS analysis, roadmap, and matches for a resume
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Full analysis result with roadmap and matches
+
+  /jobs:
+    get:
+      tags: [Jobs]
+      security: []
+      summary: List jobs with filters
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+          description: Full-text search
+        - name: type
+          in: query
+          schema: { type: string, enum: [internship, full-time] }
+        - name: location
+          in: query
+          schema: { type: string }
+        - name: skills
+          in: query
+          schema: { type: string }
+          description: Comma-separated skills to filter by
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: Paginated job list
+
+    post:
+      tags: [Jobs]
+      summary: Create a job listing (officer/admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Job'
+      responses:
+        '201':
+          description: Job created
+
+  /interviews/sessions:
+    post:
+      tags: [Interviews]
+      summary: Start a mock interview session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetRole]
+              properties:
+                targetRole: { type: string }
+                resumeId: { type: string }
+                mode: { type: string, enum: [voice, text] }
+                numQuestions: { type: integer, minimum: 3, maximum: 10 }
+      responses:
+        '201':
+          description: Session created with questions
+    get:
+      tags: [Interviews]
+      summary: List my interview sessions
+      responses:
+        '200':
+          description: Array of sessions
+
+  /interviews/sessions/{sessionId}/answers:
+    post:
+      tags: [Interviews]
+      summary: Submit an answer to a question
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [questionIndex, answer]
+              properties:
+                questionIndex: { type: integer }
+                answer: { type: string }
+      responses:
+        '200':
+          description: Evaluation result for this answer
+
+  /interviews/sessions/{sessionId}/complete:
+    post:
+      tags: [Interviews]
+      summary: Complete the interview and get final feedback
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Final feedback report
+
+  /applications/kanban:
+    get:
+      tags: [Applications]
+      summary: Get Kanban board (all columns)
+      responses:
+        '200':
+          description: Columns with applications
+
+  /applications:
+    post:
+      tags: [Applications]
+      summary: Track a new application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jobId]
+              properties:
+                jobId: { type: string }
+                resumeId: { type: string }
+                status: { type: string, enum: [saved, applied, interview, offer, rejected] }
+      responses:
+        '201':
+          description: Application tracked
+
+  /officer/dashboard:
+    get:
+      tags: [Officer]
+      summary: Placement officer dashboard overview
+      responses:
+        '200':
+          description: Batches, students summary
+
+  /officer/analytics:
+    get:
+      tags: [Officer]
+      summary: Readiness analytics with chart data
+      responses:
+        '200':
+          description: Score distribution and dept breakdown
+
+  /officer/students/not-ready:
+    get:
+      tags: [Officer]
+      summary: Students below readiness threshold
+      parameters:
+        - name: threshold
+          in: query
+          schema: { type: integer, default: 50 }
+      responses:
+        '200':
+          description: List of not-ready students
+
+  /officer/export/csv:
+    get:
+      tags: [Officer]
+      summary: Download CSV of all students
+      responses:
+        '200':
+          description: CSV file
+          content:
+            text/csv:
+              schema:
+                type: string
+
+  /documents/cover-letter:
+    post:
+      tags: [Documents]
+      summary: Generate a tailored cover letter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resumeId]
+              properties:
+                resumeId: { type: string }
+                jobId: { type: string }
+                tone: { type: string, enum: [professional, enthusiastic, concise] }
+      responses:
+        '201':
+          description: Cover letter document
+
+  /documents/linkedin-summary:
+    post:
+      tags: [Documents]
+      summary: Generate a LinkedIn About summary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resumeId]
+              properties:
+                resumeId: { type: string }
+                tone: { type: string }
+      responses:
+        '201':
+          description: LinkedIn summary document
+
+  /documents:
+    get:
+      tags: [Documents]
+      summary: List my generated documents
+      responses:
+        '200':
+          description: Array of documents
+
+  /resumes/{id}/reanalyse:
+    post:
+      tags: [Resumes]
+      summary: Re-trigger analysis for an existing resume
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Re-analysis started
+
+  /roadmap/{resumeId}:
+    get:
+      tags: [Roadmap]
+      summary: Get skill-gap roadmap for a resume
+      parameters:
+        - name: resumeId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Roadmap with skill items and resources
+
+  /roadmap/{resumeId}/skills/{skillId}/toggle:
+    patch:
+      tags: [Roadmap]
+      summary: Toggle a skill item complete/incomplete
+      parameters:
+        - name: resumeId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: skillId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Updated roadmap with recalculated gapClosurePercent
+
+  /applications/{id}:
+    patch:
+      tags: [Applications]
+      summary: Update application status or notes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string, enum: [saved, applied, interview, offer, rejected] }
+                notes: { type: string, maxLength: 2000 }
+                sortOrder: { type: integer }
+      responses:
+        '200':
+          description: Updated application
+    delete:
+      tags: [Applications]
+      summary: Remove an application from the tracker
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Application removed
+
+  /officer/students/{studentId}:
+    get:
+      tags: [Officer]
+      summary: Per-student readiness breakdown
+      parameters:
+        - name: studentId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Readiness breakdown with composite score
+
+  /notifications/register:
+    post:
+      tags: [Notifications]
+      summary: Register a device FCM token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+                platform: { type: string, enum: [android, ios, web] }
+      responses:
+        '200':
+          description: Token registered
+
+  /notifications/deregister:
+    post:
+      tags: [Notifications]
+      summary: Deregister a device token (on logout)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '200':
+          description: Token deregistered
+
+  /notifications/test:
+    post:
+      tags: [Notifications]
+      summary: Send a test push to your own devices
+      responses:
+        '200':
+          description: Test push sent
+
+  /matches/{resumeId}:
+    get:
+      tags: [Matches]
+      summary: Get AI match scores for a resume
+      parameters:
+        - name: resumeId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: minScore
+          in: query
+          schema: { type: integer, default: 0 }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: Paginated match list sorted by score desc
