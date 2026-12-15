@@ -14,8 +14,10 @@ const { sendMatchAlerts } = require('../services/fcmService');
 exports.uploadResume = async (req, res) => {
   if (!req.file) return error(res, 'No file uploaded', 400);
 
-  const { targetRole } = req.body;
+  const { targetRole, jobId } = req.body;
   if (!targetRole?.trim()) return error(res, 'targetRole is required', 400);
+  const targetJob = jobId ? await Job.findOne({ _id: jobId, isActive: true }) : null;
+  if (jobId && !targetJob) return error(res, 'Selected job listing not found', 404);
 
   const { buffer, originalname, mimetype, size } = req.file;
 
@@ -38,11 +40,12 @@ exports.uploadResume = async (req, res) => {
     s3Key: key,
     textHash: hash,
     targetRole: targetRole.trim(),
+    targetJob: targetJob?._id,
     analysisStatus: 'pending',
   });
 
   // Kick off analysis asynchronously – don't block the HTTP response
-  triggerAnalysis(resume._id, text, targetRole.trim(), req.user._id).catch((err) =>
+  triggerAnalysis(resume._id, text, targetRole.trim(), req.user._id, targetJob).catch((err) =>
     console.error('[uploadResume] Analysis error:', err.message)
   );
 
@@ -53,7 +56,7 @@ exports.uploadResume = async (req, res) => {
  * Run all three agents (Analyser → Gap Mapper → Matcher) for a resume.
  * Writes results back to MongoDB.
  */
-async function triggerAnalysis(resumeId, resumeText, targetRole, userId) {
+async function triggerAnalysis(resumeId, resumeText, targetRole, userId, targetJob = null) {
   const resume = await Resume.findById(resumeId);
   if (!resume) return;
 
@@ -62,7 +65,7 @@ async function triggerAnalysis(resumeId, resumeText, targetRole, userId) {
     await resume.save();
 
     // 1. Analyser Agent
-    const analysis = await runAnalyserAgent({ resumeText, targetRole });
+    const analysis = await runAnalyserAgent({ resumeText, targetRole, jobListing: targetJob });
     resume.atsScore = analysis.atsScore;
     resume.scoreBreakdown = analysis.scoreBreakdown;
     resume.skills = analysis.skills;
@@ -196,7 +199,8 @@ exports.retriggerAnalysis = async (req, res) => {
   resume.version += 1;
   await resume.save();
 
-  triggerAnalysis(resume._id, text, resume.targetRole, req.user._id).catch((e) =>
+  const targetJob = resume.targetJob ? await Job.findById(resume.targetJob) : null;
+  triggerAnalysis(resume._id, text, resume.targetRole, req.user._id, targetJob).catch((e) =>
     console.error('[retrigger]', e.message)
   );
 

@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
-import { resumeApi } from '../services/api';
+import { resumeApi, jobApi } from '../services/api';
 import toast from 'react-hot-toast';
 import { Upload, FileText, X } from 'lucide-react';
 import clsx from 'clsx';
@@ -19,6 +19,14 @@ export default function UploadResumePage() {
   const [targetRole, setTargetRole] = useState('');
   const [customRole, setCustomRole] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [jobs, setJobs] = useState([]);
+  const [jobId, setJobId] = useState('');
+
+  React.useEffect(() => {
+    jobApi.list({ limit: 100, sort: '-lastSyncedAt' })
+      .then((res) => setJobs(res.data.data.jobs || []))
+      .catch(() => {});
+  }, []);
 
   const onDrop = useCallback((accepted) => {
     if (accepted.length > 0) setFile(accepted[0]);
@@ -45,6 +53,7 @@ export default function UploadResumePage() {
       const fd = new FormData();
       fd.append('resume', file);
       fd.append('targetRole', role.trim());
+      if (jobId) fd.append('jobId', jobId);
       const res = await resumeApi.upload(fd);
       toast.success('Upload successful! Analysis started.');
       navigate(`/analysis/${res.data.data.resume._id}`);
@@ -107,6 +116,15 @@ export default function UploadResumePage() {
             onChange={(e) => setCustomRole(e.target.value)}
           />
         )}
+      </div>
+
+      <div className="card">
+        <label className="block text-sm font-semibold text-gray-700 mb-2">Tailor analysis to a job listing (optional)</label>
+        <select className="input" value={jobId} onChange={(e) => setJobId(e.target.value)}>
+          <option value="">General role criteria</option>
+          {jobs.map((job) => <option key={job._id} value={job._id}>{job.title} · {job.company}{job.source === 'linkedin' ? ' (LinkedIn)' : ''}</option>)}
+        </select>
+        <p className="text-xs text-gray-400 mt-2">ATS feedback and line-by-line rewrites will use this listing’s requirements.</p>
       </div>
 
       <button

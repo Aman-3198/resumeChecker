@@ -16,6 +16,11 @@ const jobSchema = new mongoose.Schema(
       currency: { type: String, default: 'INR' },
     },
     applicationUrl: { type: String },
+    source: { type: String, enum: ['manual', 'linkedin'], default: 'manual' },
+    sourceJobId: { type: String, trim: true },
+    sourceUrl: { type: String, trim: true },
+    sourcePostedAt: { type: Date },
+    lastSyncedAt: { type: Date },
     deadline: { type: Date },
     postedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     batch: { type: mongoose.Schema.Types.ObjectId, ref: 'Batch' },
@@ -32,5 +37,6 @@ const jobSchema = new mongoose.Schema(
 
 jobSchema.index({ title: 'text', company: 'text', requiredSkills: 'text' });
 jobSchema.index({ isActive: 1, type: 1, createdAt: -1 });
+jobSchema.index({ source: 1, sourceJobId: 1 }, { unique: true, partialFilterExpression: { sourceJobId: { $type: 'string' } } });
 
 module.exports = mongoose.model('Job', jobSchema);

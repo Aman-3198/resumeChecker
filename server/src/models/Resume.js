@@ -33,6 +33,7 @@ const resumeSchema = new mongoose.Schema(
     textHash: { type: String },
     // Analysis results
     targetRole: { type: String },
+    targetJob: { type: mongoose.Schema.Types.ObjectId, ref: 'Job' },
     skills: [{ type: String }],
     atsScore: { type: Number, min: 0, max: 100 },
     scoreBreakdown: scoreBreakdownSchema,

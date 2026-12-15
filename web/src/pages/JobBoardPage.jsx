@@ -30,7 +30,7 @@ function JobCard({ job, onSelect, onSave }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-semibold text-gray-900 truncate">{job.title}</h3>
-          <p className="text-sm text-gray-500 mt-0.5">{job.company}</p>
+          <p className="text-sm text-gray-500 mt-0.5">{job.company}{job.source === 'linkedin' && <span className="ml-2 badge bg-sky-50 text-sky-700">LinkedIn</span>}</p>
         </div>
         <span className={clsx('badge flex-shrink-0', typeColor[job.type] || 'bg-gray-100 text-gray-600')}>
           {job.type}

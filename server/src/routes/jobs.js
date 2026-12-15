@@ -1,10 +1,11 @@
 const router  = require('express').Router();
-const { getJobs, getJobById, createJob, updateJob, deleteJob } = require('../controllers/jobController');
+const { getJobs, getJobById, createJob, updateJob, deleteJob, syncLinkedInJobs } = require('../controllers/jobController');
 const { authenticate, authorize } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const { CreateJobSchema, UpdateJobSchema } = require('../utils/schemas');
 
 // Public
+router.post('/sync/linkedin', syncLinkedInJobs);
 router.get('/',    getJobs);
 router.get('/:id', getJobById);
 

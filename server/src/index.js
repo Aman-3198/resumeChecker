@@ -13,6 +13,7 @@ const YAML    = require('yamljs');
 const connectDB     = require('./config/db');
 const errorHandler  = require('./middleware/errorHandler');
 const sanitise      = require('./middleware/sanitise');
+const { startLinkedInJobsAgent } = require('./agents/linkedinJobsAgent');
 
 // Routes
 const authRoutes         = require('./routes/auth');
@@ -142,6 +143,7 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   await connectDB();
+  startLinkedInJobsAgent();
   app.listen(PORT, () => {
     console.log(`\n🚀 CareerLaunch API  → http://localhost:${PORT}`);
     console.log(`📄 Swagger docs      → http://localhost:${PORT}/api/docs`);
